@@ -22,7 +22,8 @@ const MIN_REPAIR_CHARS = 40
 const FOREIGN_TOKENS = [
   'ndio', 'ndiyo', 'habari', 'jambo', 'asante', 'karibu', 'sana', 'shilingi',
   'nshaka', 'ndashaka', 'murakoze', 'amakuru', 'yego', 'oya', 'cyane', 'igiciro',
-  'bonjour', 'merci', 'vous', 'nous', 'svp',
+  'muraho', 'mwaramutse',
+  'bonjour', 'salut', 'merci', 'vous', 'nous', 'svp',
 ]
 const FOREIGN_TOKEN_RE = new RegExp(`(^|[^a-zà-ÿ])(${FOREIGN_TOKENS.join('|')})([^a-zà-ÿ]|$)`, 'i')
 

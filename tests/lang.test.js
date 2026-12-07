@@ -180,3 +180,26 @@ test('needsRepair flags an English reply to a non-English expectation', () => {
   assert.equal(needsRepair('rw', 'We can help with a clear, fast website. What type of business do you run?'), true)
   assert.equal(needsRepair('fr', 'Habari, bei ya Grow ni ngapi? Asante sana kwa swali lako zuri.'), true)
 })
+
+test('needsRepair flags a Kinyarwanda greeting leading an English reply', () => {
+  const mixed = "Muraho! I understand that you're starting out and budget is tight. When you're ready in the future for a website or ordering system, feel free to reach out."
+  assert.ok(mixed.length >= 40)
+  assert.equal(needsRepair('en', mixed), true)
+})
+
+test('needsRepair flags the "Mwaramutse" greeting leading an English reply', () => {
+  const mixed = 'Mwaramutse! I can help with that. What type of business do you run and what is your budget range?'
+  assert.ok(mixed.length >= 40)
+  assert.equal(needsRepair('en', mixed), true)
+})
+
+test('needsRepair flags a "Salut" greeting leading an English reply', () => {
+  const mixed = 'Salut! I can help with a clear, fast website for your business. What are your goals?'
+  assert.ok(mixed.length >= 40)
+  assert.equal(needsRepair('en', mixed), true)
+})
+
+test('needsRepair leaves an English greeting leading an English reply alone', () => {
+  const en = 'Hello! I can help with a clear, fast website. What type of business do you run?'
+  assert.equal(needsRepair('en', en), false)
+})
