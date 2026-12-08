@@ -14,11 +14,25 @@ try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')) } catch { store = {} }
 function save() { try { writeJsonAtomic(FILE, store) } catch {} }
 
 function get(jid) {
-  if (!store[jid]) store[jid] = { notes: '', history: [], count: 0, first: Date.now(), last: Date.now() }
-  return store[jid]
+  if (!store[jid]) store[jid] = { notes: '', history: [], count: 0, first: Date.now(), last: Date.now(), facts: {} }
+  const m = store[jid]
+  if (!m.facts) m.facts = {}
+  return m
 }
 function history(jid) { return get(jid).history }
 function notes(jid) { return get(jid).notes }
+
+const FACT_KEYS = ['business', 'contact', 'need', 'location', 'budget', 'timeline']
+function facts(jid) { return get(jid).facts }
+function mergeFacts(jid, lead) {
+  if (!lead || typeof lead !== 'object') return
+  const m = get(jid)
+  for (const k of FACT_KEYS) {
+    const v = String(lead[k] == null ? '' : lead[k]).trim()
+    if (v) m.facts[k] = v
+  }
+  save()
+}
 
 function bumpCount(jid) { const m = get(jid); m.count = (m.count || 0) + 1; m.last = Date.now(); save(); return m.count }
 function count(jid) { return get(jid).count || 0 }
@@ -54,4 +68,4 @@ ${convo}` }], { max_tokens: 300 })
   } catch (e) {  }
 }
 
-module.exports = { get, history, notes, count, bumpCount, push, maybeCompact, save }
+module.exports = { get, history, notes, facts, mergeFacts, count, bumpCount, push, maybeCompact, save }
