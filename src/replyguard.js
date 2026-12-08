@@ -5,6 +5,10 @@ const NEXT_STEP_RE = /\b(audit|price|pricing|cost|how much|quote|book|booking|sc
 
 const CANNED_RE = /(?:free 30-minute audit|30-minute audit|free audit|free call|set up a call|business type|current tools?|budget range|what(?: is|['’]s) the main goal|share your business|let me know about your business|tell me your (?:business type|location|current tools?|budget|timeline))/i
 
+// Guard against making claims about customer's business type/products.
+// E.g. "your belts", "your products" - never infer what they sell.
+const HALLUCINATION_RE = /\byour\s+(?:belts?|bracelets?|jewelry|gems?|products?|services?|business|company|items?|goods?)/i
+
 const SENTENCE_SPLIT_RE = /(?<=[.!?])\s+/
 
 function capReply(text) {
@@ -41,6 +45,7 @@ function guardDMReply(reply, customerText) {
       let sentence = rawToken.trim()
       if (!sentence) continue
       if (!wantsNextStep && CANNED_RE.test(sentence)) continue
+      if (HALLUCINATION_RE.test(sentence)) continue
 
       const questionAt = sentence.indexOf('?')
       if (questionAt !== -1) {

@@ -61,3 +61,12 @@ test('caps a single token with multiple question marks at one', () => {
   assert.equal((out.match(/\?/g) || []).length, 1)
   assert.equal(out, 'What is your timeline?')
 })
+
+// Regression test for T5 hallucination bug: "belts and gems" invention
+test('strips sentences that hallucinate customer business type/products', () => {
+  const out = guardDMReply(
+    'That is great! Social media usage can help you promote your belts and gems. Do you have a specific method you want to use for advertising?',
+    'Social media marketing and branding'
+  )
+  assert.equal(out, 'That is great! Do you have a specific method you want to use for advertising?')
+})
