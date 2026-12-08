@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { guardDMReply } = require('../src/replyguard')
+const { guardDMReply, coveredTopics } = require('../src/replyguard')
 
 test('strips blind audit and intake sentences from a CV reply', () => {
   const reply = 'Thanks, I have your CV. I’ll review it.\n' +
@@ -69,4 +69,72 @@ test('strips sentences that hallucinate customer business type/products', () => 
     'Social media marketing and branding'
   )
   assert.equal(out, 'That is great! Do you have a specific method you want to use for advertising?')
+})
+
+test('strips a residue opener from the reply', () => {
+  const out = guardDMReply('Great question! We build websites.', 'how much for a website?')
+  assert.equal(out, 'We build websites.')
+})
+
+test('strips residue closers wherever they appear', () => {
+  const out = guardDMReply('I hope this helps! Is there anything else? We can start Monday.', 'okay')
+  assert.equal(out, 'We can start Monday.')
+})
+
+test('strips residue even when the customer asks for next steps', () => {
+  const out = guardDMReply('Feel free to reach out anytime. Shall I book you in?', 'how do I book the audit?')
+  assert.equal(out, 'Shall I book you in?')
+})
+
+test('strips a covered first question without spending the one-question slot', () => {
+  const history = [
+    { role: 'assistant', text: 'What type of business do you run?' },
+    { role: 'user', text: 'A bakery in Kigali' },
+  ]
+  const out = guardDMReply('Nice. What kind of business is it? What is your timeline?', 'a bakery', { history, facts: {} })
+  assert.equal(out, 'Nice. What is your timeline?')
+})
+
+test('keeps a fresh question and passes replies through with no context', () => {
+  assert.equal(guardDMReply('What is your timeline?', 'hello there'), 'What is your timeline?')
+})
+
+test('strips a question whose topic is already in facts', () => {
+  const out = guardDMReply('Great. Where is your shop located? We serve all of Rwanda.', 'we are in Kigali', { facts: { location: 'Kigali' } })
+  assert.equal(out, 'Great. We serve all of Rwanda.')
+})
+
+test('only the last four assistant turns count as history', () => {
+  const history = [
+    { role: 'assistant', text: 'What is your budget range?' },
+    { role: 'assistant', text: 'First filler.' },
+    { role: 'assistant', text: 'Second filler.' },
+    { role: 'assistant', text: 'Third filler.' },
+    { role: 'assistant', text: 'Fourth filler.' },
+  ]
+  assert.equal(coveredTopics(history, {}).size, 0)
+  assert.equal(coveredTopics(history.slice(0, 4), {}).has('budget'), true)
+})
+
+test('facts alone mark their topics covered', () => {
+  const covered = coveredTopics([], { business: 'Cafe', budget: '', timeline: 'next month' })
+  assert.deepEqual([...covered].sort(), ['business', 'timeline'])
+})
+
+test('guard invariants hold with the new strips in force', () => {
+  const reply = 'First line about pricing.\nSecond line about websites.\nThird line about support.\nFourth line. What is your budget? Where are you located?'
+  const opts = { history: [{ role: 'assistant', text: 'What is your timeline?' }], facts: {} }
+  const out = guardDMReply(reply, 'hello there', opts)
+  assert.ok(out.length <= 320)
+  assert.ok(out.split(/\r?\n/).length <= 3)
+  assert.ok((out.match(/\?/g) || []).length <= 1)
+})
+
+test('is idempotent with history and facts opts', () => {
+  const opts = { history: [{ role: 'assistant', text: 'What is your timeline?' }], facts: { location: 'Kigali' } }
+  const reply = 'Where are you located? What is your budget range?'
+  assert.equal(
+    guardDMReply(guardDMReply(reply, 'how much does it cost?', opts), 'how much does it cost?', opts),
+    guardDMReply(reply, 'how much does it cost?', opts)
+  )
 })
