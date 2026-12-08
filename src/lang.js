@@ -1,7 +1,19 @@
 const MARKERS = {
   en: ['the', 'is', 'are', 'was', 'were', 'what', 'how', 'much', 'does', 'do', 'you', 'your', 'we', 'our', 'can', 'could', 'would', 'should', 'need', 'want', 'price', 'cost', 'business', 'please', 'thanks', 'thank', 'hello', 'help', 'service', 'services', 'package', 'with', 'for', 'and', 'this', 'that', 'have', 'has'],
   fr: ['bonjour', 'merci', 'vous', 'nous', 'je', 'est', 'pour', 'avec', 'prix', 'combien', "s'il", 'la', 'les', 'des', 'une'],
-  rw: ['muraho', 'mwaramutse', 'amakuru', 'murakoze', 'yego', 'oya', 'kandi', 'cyane', 'ufite', 'nshaka', 'ndashaka', 'igiciro', 'amafaranga', 'kuki', 'gute'],
+  rw: ['muraho', 'mwaramutse', 'amakuru', 'murakoze', 'yego', 'oya', 'kandi', 'cyane', 'ufite', 'nshaka', 'ndashaka', 'igiciro', 'amafaranga', 'kuki', 'gute',
+    // High-frequency Kinyarwanda words added for agglutinative coverage. Chosen to
+    // be Kinyarwanda-specific (not shared with Swahili/French/English) so they do
+    // not inflate the score of another language. Whole-word markers only.
+    'ibyo', 'iki', 'ibi', 'abantu', 'yawe', 'ngo', 'kuko', 'niba', 'cyangwa', 'hari',
+    'kugirango', 'kugira', 'kuri', 'muri', 'ukora', 'ugomba', 'bamenye', 'birakomeye',
+    'kumenya', 'kubona', 'gutanga', 'gufasha', 'kugufasha', 'ngufashe', 'ndahari',
+    'gukoresha', 'gukora', 'kuvuga', 'kubaza', 'gusubiza', 'gutangira', 'uburyo',
+    'igihe', 'gahunda', 'ibikoresho', 'ubumenyi', 'ikoranabuhanga', 'serivisi',
+    'ibijyanye', 'byinshi', 'ibyiza', 'ibiranga', 'imikandara', 'urubuga', 'ubutaka',
+    'ubucuruzi', 'ibicuruzwa', 'isoko', 'uruganda', 'umurimo', 'akazi', 'ubukungu',
+    'uburezi', 'ubuzima', 'ubukerarugendo', 'ubuhinzi', 'ubworozi', 'ikigo', 'ubwubatsi',
+    'umusaruro', 'inguzanyo'],
   sw: ['habari', 'jambo', 'mambo', 'karibu', 'asante', 'ndiyo', 'hapana', 'naomba', 'bei', 'gani', 'ngapi', 'vipi', 'nzuri', 'sana', 'ninataka', 'tunataka', 'pesa', 'shilingi'],
 }
 
@@ -13,6 +25,34 @@ const REPLY_MARKERS = {
   sw: [...MARKERS.sw],
   rw: [...MARKERS.rw, 'murakaza', 'neza', 'nshobora', 'kugufasha', 'nkeneye', 'dufite', 'dutanga', 'dukora', 'wifuza', 'wifashisha', 'murashobora', 'mwiteguye', 'dushobora', 'gahunda', 'igihe', 'nta', 'amakampani', 'ikoranabuhanga', 'uburyo', 'kwishyura', 'ushaka', 'ikindi'],
 }
+
+// Kinyarwanda noun-class prefixes matched at word starts. They are compound
+// (class prefix + stem-initial consonant) and distinctive of Kinyarwanda, so they
+// are unlikely to begin English/French/Swahili words. They let agglutinated nouns
+// count as markers even when the whole word is not in MARKERS.rw, which is the
+// root cause of the "full Kinyarwanda reply to an English message" bug.
+const RW_PREFIXES = [
+  // class 2 aba-
+  'abab', 'abac', 'abag', 'abah', 'abak', 'abam', 'abar', 'abav', 'abaz',
+  // class 3/4 umu- / imi-
+  'umub', 'umuc', 'umud', 'umug', 'umuh', 'umuk', 'umum', 'umun', 'umur', 'umus', 'umut', 'umuv', 'umw',
+  'imib', 'imic', 'imid', 'imig', 'imih', 'imik', 'imim', 'imin', 'imir', 'imis', 'imiv', 'imw',
+  // class 5/6 i- / ama-
+  'amab', 'amac', 'amad', 'amag', 'amah', 'amak', 'amam', 'amav', 'amash', 'amez',
+  // class 7/8 iki- / ibi-
+  'ikib', 'ikic', 'ikid', 'ikig', 'ikih', 'ikik', 'ikim', 'ikin', 'ikir', 'ikis', 'ikit', 'ikiv', 'ikiz',
+  'ibib', 'ibic', 'ibid', 'ibig', 'ibih', 'ibik', 'ibim', 'ibin', 'ibir', 'ibit', 'ibiv', 'ibiz', 'iby',
+  // class 11/10 uru- / in-
+  'urub', 'uruc', 'urud', 'urug', 'uruh', 'uruk', 'urum', 'urun', 'urur', 'urus', 'urut', 'uruv', 'uruz', 'urw',
+  // class 12/13 aka- / utu-
+  'akab', 'akac', 'akad', 'akag', 'akah', 'akak', 'akam', 'akan', 'akar', 'akas', 'akat', 'akav', 'akaz',
+  'utub', 'utuc', 'utud', 'utug', 'utuh', 'utuk', 'utum', 'utun', 'utur', 'utus', 'utut', 'utuv', 'utw',
+  // class 14/15 ubu- / uku-
+  'ubub', 'ubuc', 'ubud', 'ubug', 'ubuh', 'ubuk', 'ubum', 'ubun', 'ubur', 'ubus', 'ubut', 'ubuv', 'ubw',
+  'ukub', 'ukuc', 'ukud', 'ukug', 'ukuh', 'ukuk', 'ukum', 'ukun', 'ukur', 'ukus', 'ukut', 'ukuv', 'ukw',
+  // class 9 in- (only the safe subsets)
+  'inz', 'iny',
+]
 
 const LANG_NAMES = { en: 'English', rw: 'Kinyarwanda', fr: 'French', sw: 'Swahili' }
 const MIN_SCORE = 2
@@ -38,12 +78,31 @@ function score(text, markers) {
   return n
 }
 
+// Count distinct Kinyarwanda morphology markers found as word prefixes. This is
+// what makes the detector robust to agglutinative nouns that are not in the
+// whole-word list (e.g. "imikandara", "ibyiza", "urubuga").
+function rwMorphScore(text) {
+  const t = String(text || '').toLowerCase()
+  let n = 0
+  for (const p of RW_PREFIXES) {
+    if (new RegExp(`(^|[^a-zà-ÿ])${p}`).test(t)) n++
+  }
+  return n
+}
+
+// Score a language's markers plus its morphology signal (Kinyarwanda only).
+function scoreLang(text, lang, markers) {
+  let n = score(text, markers[lang])
+  if (lang === 'rw') n += rwMorphScore(text)
+  return n
+}
+
 function confidentLang(text) {
   let best = null
   let bestScore = 0
   let tie = false
   for (const lang of ['en', 'rw', 'fr', 'sw']) {
-    const s = score(text, MARKERS[lang])
+    const s = scoreLang(text, lang, MARKERS)
     if (s > bestScore) { best = lang; bestScore = s; tie = false }
     else if (s === bestScore && s > 0) tie = true
   }
@@ -72,7 +131,7 @@ function englishDefault(text) {
   if (confident) return confident === 'en' ? 'en' : null
   const readable = readableText(text)
   if (!readable) return 'en'
-  const hasForeign = ['fr', 'rw', 'sw'].some((lang) => score(readable, MARKERS[lang]) > 0)
+  const hasForeign = ['fr', 'rw', 'sw'].some((lang) => scoreLang(readable, lang, MARKERS) > 0)
   if (!hasForeign && score(readable, MARKERS.en) > 0) return 'en'
   return null
 }
@@ -119,12 +178,12 @@ function needsRepair(expected, replyText, opts = {}) {
   const min = opts.minChars ?? MIN_REPAIR_CHARS
   if (body.length < min) return false
   if (expected === 'en' && FOREIGN_TOKEN_RE.test(body)) return true
-  if (expected === 'en' && ['rw', 'fr', 'sw'].some((lang) => score(body, REPLY_MARKERS[lang]) >= 2)) return true
+  if (expected === 'en' && ['rw', 'fr', 'sw'].some((lang) => scoreLang(body, lang, REPLY_MARKERS) >= 2)) return true
   if (expected !== 'en') {
     if (score(body, REPLY_MARKERS.en) >= 2) return true
-    if (['rw', 'fr', 'sw'].some((lang) => lang !== expected && score(body, REPLY_MARKERS[lang]) >= 2)) return true
+    if (['rw', 'fr', 'sw'].some((lang) => lang !== expected && scoreLang(body, lang, REPLY_MARKERS) >= 2)) return true
   }
   return detectLang(body) !== expected
 }
 
-module.exports = { detectLang, confidentLang, needsRepair, englishDefault, LANG_NAMES, replyLanguage }
+module.exports = { detectLang, confidentLang, needsRepair, englishDefault, LANG_NAMES, replyLanguage, rwMorphScore }

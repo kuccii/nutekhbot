@@ -203,3 +203,13 @@ test('needsRepair leaves an English greeting leading an English reply alone', ()
   const en = 'Hello! I can help with a clear, fast website. What type of business do you run?'
   assert.equal(needsRepair('en', en), false)
 })
+
+// Regression test for T2 bug: pure Kinyarwanda reply to English message with agglutinative nouns.
+// The reply "Ibyiza! Ibiranga imikandara yawe birakomeye..." contains Kinyarwanda agglutinative
+// words (ibyiza, imikandara, birakomeye) not in the basic MARKERS list, but morphology prefixes
+// (i-, bi-, etc.) and whole-word markers should be detected.
+test('needsRepair flags a pure-agglutinative Kinyarwanda reply to English', () => {
+  const reply = 'Ibyiza! Ibiranga imikandara yawe birakomeye. Ugobra kugira urubuga kugira ngo abantu bamenye ibyo ukora?'
+  assert.ok(reply.length >= 40)
+  assert.equal(needsRepair('en', reply), true)
+})
