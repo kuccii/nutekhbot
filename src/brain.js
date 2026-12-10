@@ -171,7 +171,7 @@ function shouldExtract(text, history = []) {
 }
 
 /** Turn a raw extractor response into a clean lead, or null if it is not qualified. */
-function normalizeLeadCandidate(obj) {
+function normalizeLeadCandidate(obj, minKnown = 3) {
   if (!obj || typeof obj !== 'object') return null
   const out = { type: /support/i.test(String(obj.type || '')) ? 'support' : 'sales' }
   let known = 0
@@ -181,10 +181,11 @@ function normalizeLeadCandidate(obj) {
     if (v) known++
   }
   out.notes = meaningful(obj.notes)
-  return known >= 3 ? out : null
+  return known >= minKnown ? out : null
 }
 
-const EXTRACT_SYSTEM = `You extract structured lead data from a WhatsApp conversation for Nutekh, a digital transformation agency in Kigali, Rwanda.
+function extractSystem(minKnown = 3) {
+  return `You extract structured lead data from a WhatsApp conversation for Nutekh, a digital transformation agency in Kigali, Rwanda.
 
 Return ONLY a JSON object with these keys: type, business, contact, need, location, budget, timeline, notes.
 - type: "sales" for a new enquiry, "support" for an existing client issue.
@@ -192,16 +193,17 @@ Return ONLY a JSON object with these keys: type, business, contact, need, locati
 - Use an empty string "" for anything the customer did not say.
 - contact is the phone number, email, or handle the customer gave for follow-up.
 - notes: one short sentence of extra context, or "".
-- Return a lead ONLY if at least three of business, contact, need, location, budget, timeline are genuinely known. Otherwise return {}.
+- Return a lead ONLY if at least ${minKnown} of business, contact, need, location, budget, timeline are genuinely known. Otherwise return {}.
 No prose, no markdown, no code fences.`
+}
 
-function buildExtractMessages(text, history = []) {
+function buildExtractMessages(text, history = [], minKnown = 3) {
   const convo = (history || [])
     .slice(-8)
     .map((h) => `${h && h.role === 'assistant' ? 'Assistant' : 'Customer'}: ${String((h && h.text) || '').slice(0, 400)}`)
     .join('\n')
   return [
-    { role: 'system', content: EXTRACT_SYSTEM },
+    { role: 'system', content: extractSystem(minKnown) },
     {
       role: 'user',
       content: `${convo ? `CONVERSATION SO FAR:\n${convo}\n\n` : ''}LATEST CUSTOMER MESSAGE: "${String(text || '').slice(0, 1200)}"\n\nReturn the JSON object now.`,
@@ -217,12 +219,12 @@ async function extractLead(text, history = [], opts = {}) {
   if (opts.force !== true && !shouldExtract(text, history)) return null
   const call = opts.json || chatJSON
   try {
-    const raw = await call(buildExtractMessages(text, history), {
+    const raw = await call(buildExtractMessages(text, history, opts.minKnown), {
       max_tokens: 400,
       label: 'lead',
       priority: opts.priority || 'low',
     })
-    return normalizeLeadCandidate(raw)
+    return normalizeLeadCandidate(raw, opts.minKnown)
   } catch (e) {
     console.log('brain: lead extraction failed -', e.message)
     return null
@@ -303,7 +305,7 @@ async function answerDM(text, history = [], notes = '', opts = {}) {
     let reply = guardDMReply(FIRST_CONTACT_GREETING, text) || DM_FALLBACK
     reply = await ensureLanguage(reply, text, { ...opts, defaultLang: greetingLanguage(text), minRepairChars: 12, short: true })
     reply = guardDMReply(reply, text) || DM_FALLBACK
-    return { reply, lead: null, leadSource: null, doc: null, skipped: false, sources: 0 }
+    return { reply, lead: null, leadSource: null, factUpdate: null, doc: null, skipped: false, sources: 0 }
   }
 
   const rows = await retrieve(text, history)
@@ -318,18 +320,23 @@ async function answerDM(text, history = [], notes = '', opts = {}) {
   const raw = await chat(messages, { max_tokens: 360 })
   const parsed = parseMarkers(raw)
   let reply = tidy(parsed.text, { stripIntro: !opts.firstContact })
-  reply = guardDMReply(reply, text) || DM_FALLBACK
+  reply = guardDMReply(reply, text, { history, facts: opts.facts }) || DM_FALLBACK
   reply = await ensureLanguage(reply, text, { ...opts, defaultLang: englishDefault(text), minRepairChars: 12, short: true })
-  reply = guardDMReply(reply, text) || DM_FALLBACK
+  reply = guardDMReply(reply, text, { history, facts: opts.facts }) || DM_FALLBACK
 
   let lead = parsed.lead
   let leadSource = lead ? 'marker' : null
-  if (!lead) {
-    lead = await extractLead(text, history)
+  let factUpdate = null
+  if (lead) {
+    factUpdate = normalizeLeadCandidate(lead, 1)
+  } else {
+    const candidate = await extractLead(text, history, { minKnown: 1 })
+    lead = candidate ? normalizeLeadCandidate(candidate) : null
     if (lead) leadSource = 'fallback'
+    factUpdate = candidate
   }
 
-  return { reply, lead, leadSource, doc: parsed.doc, skipped: false, sources: rows.length }
+  return { reply, lead, leadSource, factUpdate, doc: parsed.doc, skipped: false, sources: rows.length }
 }
 
 async function answerAuto(text, history = [], recent = [], opts = {}) {

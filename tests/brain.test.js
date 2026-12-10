@@ -267,3 +267,26 @@ test('ensureLanguage uses the Kinyarwanda fallback for an explicit request', asy
   assert.equal(out, 'Nshobora kugufasha ku serivisi za Nutekh. Ufite ikibazo runaka?')
   assert.match(used[0].content, /Kinyarwanda/)
 })
+
+test('extractLead honours minKnown when qualifying a candidate', async () => {
+  const out = await extractLead(DETAILED, [], {
+    minKnown: 1,
+    json: async () => ({ type: 'sales', business: 'hardware shop' }),
+  })
+  assert.equal(out.business, 'hardware shop')
+  assert.equal(out.need, '')
+})
+
+test('extractLead still requires three fields by default', async () => {
+  const out = await extractLead(DETAILED, [], { json: async () => ({ business: 'a', contact: 'b' }) })
+  assert.equal(out, null)
+})
+
+test('extractLead asks the extractor for at least minKnown fields', async () => {
+  let seen = null
+  await extractLead(DETAILED, [], {
+    minKnown: 1,
+    json: async (messages) => { seen = messages; return { type: 'sales', business: 'x' } },
+  })
+  assert.match(seen[0].content, /at least 1 of/)
+})

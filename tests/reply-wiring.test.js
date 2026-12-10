@@ -159,3 +159,36 @@ test('answerAuto repairs a mixed group reply but keeps [[SKIP]] skipped', async 
   assert.equal(skipped.skipped, true)
   assert.equal(skipped.reply, '')
 })
+
+test('answerDM returns factUpdate from a partial fallback extraction while lead stays null', async () => {
+  reset(['I can help with that.'])
+  jsonReply = { type: 'sales', business: 'bakery', need: 'simple website' }
+  const res = await answerDM('I run a bakery in Kigali and I need a simple website for orders', [], '')
+  assert.equal(res.lead, null)
+  assert.equal(res.leadSource, null)
+  assert.equal(res.factUpdate.business, 'bakery')
+  assert.equal(res.factUpdate.need, 'simple website')
+})
+
+test('answerDM returns both lead and factUpdate for a fully qualified marker', async () => {
+  reset(['Happy to help. [[LEAD: {"type":"sales","business":"Bakery","contact":"+250788123456","need":"website"}]]'])
+  const res = await answerDM('I run a bakery and need a website, my number is +250788123456', [], '')
+  assert.equal(res.leadSource, 'marker')
+  assert.equal(res.lead.business, 'Bakery')
+  assert.equal(res.factUpdate.business, 'Bakery')
+  assert.equal(res.factUpdate.need, 'website')
+})
+
+test('answerDM keeps a placeholder-only marker lead but records no facts', async () => {
+  reset(['Sure. [[LEAD: {"type":"sales","business":"unknown","contact":"unknown","need":"unknown","location":"unknown","budget":"unknown","timeline":"unknown"}]]'])
+  const res = await answerDM('okay thanks', [], '')
+  assert.equal(res.factUpdate, null)
+  assert.equal(res.lead.business, 'unknown')
+})
+
+test('answerDM returns null factUpdate when extraction finds nothing', async () => {
+  reset(['I can help with that.'])
+  const res = await answerDM('I run a bakery in Kigali and I need a simple website for orders', [], '')
+  assert.equal(res.lead, null)
+  assert.equal(res.factUpdate, null)
+})
