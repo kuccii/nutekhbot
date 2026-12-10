@@ -304,7 +304,8 @@ async function handleDM(sock, jid, m) {
 
   try {
     await sock.sendPresenceUpdate('composing', jid).catch(() => {})
-    const { reply, lead, leadSource, doc } = await answerDM(effective, hist, usermem.notes(jid), { firstContact })
+    const { reply, lead, leadSource, doc, factUpdate } = await answerDM(effective, hist, usermem.notes(jid), { firstContact, facts: usermem.facts(jid) })
+    if (factUpdate) usermem.mergeFacts(jid, factUpdate)
 
     usermem.push(jid, 'user', effective)
     if (reply) {
