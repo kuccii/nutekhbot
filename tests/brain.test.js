@@ -6,7 +6,7 @@ process.env.DATA_DIR = tmpDataDir()
 process.env.LLM_API_KEY = 'test'
 process.env.EMBED_URL = 'http://127.0.0.1:1'
 
-const { parseMarkers, shouldExtract, normalizeLeadCandidate, extractLead, ensureLanguage, systemPrompt } = require('../src/brain')
+const { parseMarkers, shouldExtract, normalizeLeadCandidate, extractLead, ensureLanguage, systemPrompt, DM_FALLBACK, LANG_FALLBACKS } = require('../src/brain')
 
 test('parses a lead marker and strips it from the reply', () => {
   const raw = 'Grow starts at RWF 4M. Shall I book the free audit?\n[[LEAD: {"type":"sales","business":"Shop","need":"POS","budget":"4-12M"}]]'
@@ -156,7 +156,7 @@ test('ensureLanguage falls back to English when the repair call fails', async ()
   const out = await ensureLanguage(SW_REPLY, 'How much is Grow?', {
     chat: async () => { throw new Error('offline') },
   })
-  assert.equal(out, "I'm here to help with Nutekh's services, packages, and support. What would you like to know?")
+  assert.equal(out, "I'm here to help with Nutekh's services, packages, and support.")
 })
 
 test('ensureLanguage is a no-op when the guard is disabled', async () => {
@@ -241,7 +241,7 @@ test('ensureLanguage uses the English fallback when repair leaves a mixed reply'
   const out = await ensureLanguage(mixed, 'Restaurant', {
     chat: async () => { calls++; return mixed },
   })
-  assert.equal(out, "I'm here to help with Nutekh's services, packages, and support. What would you like to know?")
+  assert.equal(out, "I'm here to help with Nutekh's services, packages, and support.")
   assert.equal(calls, 1, 'repair must be attempted exactly once')
 })
 
@@ -254,7 +254,7 @@ test('ensureLanguage falls back to English for the live low-marker Kinyarwanda r
     short: true,
     chat: async () => { calls++; return rw },
   })
-  assert.equal(out, "I'm here to help with Nutekh's services, packages, and support. What would you like to know?")
+  assert.equal(out, "I'm here to help with Nutekh's services, packages, and support.")
   assert.equal(calls, 1, 'repair must be attempted exactly once')
 })
 
@@ -264,7 +264,7 @@ test('ensureLanguage uses the Kinyarwanda fallback for an explicit request', asy
   const out = await ensureLanguage(en, 'simenya icyongereza', {
     chat: async (messages) => { used = messages; return en },
   })
-  assert.equal(out, 'Nshobora kugufasha ku serivisi za Nutekh. Ufite ikibazo runaka?')
+  assert.equal(out, 'Nshobora kugufasha ku serivisi za Nutekh.')
   assert.match(used[0].content, /Kinyarwanda/)
 })
 
@@ -289,4 +289,33 @@ test('extractLead asks the extractor for at least minKnown fields', async () => 
     json: async (messages) => { seen = messages; return { type: 'sales', business: 'x' } },
   })
   assert.match(seen[0].content, /at least 1 of/)
+})
+
+test('systemPrompt dm mode carries the conditional-question and humanizer rules', () => {
+  const s = systemPrompt('dm', '', {})
+  assert.match(s, /Ask a qualifying question ONLY when it advances the conversation/)
+  assert.match(s, /When no question is needed, close with a short statement or next step\./)
+  assert.match(s, /WRITE LIKE A PERSON TEXTING/)
+  assert.match(s, /Great question!/)
+  assert.match(s, /delve/)
+})
+
+test('systemPrompt dm mode injects the facts block between notes and DM rules', () => {
+  const withFacts = systemPrompt('dm', 'Prefers WhatsApp.', { facts: { business: 'Bakery', budget: 'RWF 2M' } })
+  assert.match(withFacts, /=== FACTS THE CUSTOMER HAS ALREADY TOLD US — NEVER RE-ASK THESE ===/)
+  assert.ok(withFacts.includes('=== FACTS THE CUSTOMER HAS ALREADY TOLD US — NEVER RE-ASK THESE ===\n- Business: Bakery\n- Budget: RWF 2M\n==='))
+  assert.ok(withFacts.indexOf('WHAT YOU ALREADY KNOW') < withFacts.indexOf('=== FACTS'))
+  assert.ok(withFacts.indexOf('=== FACTS') < withFacts.indexOf('DM REPLY RULES'))
+
+  const withoutFacts = systemPrompt('dm', '', {})
+  assert.ok(!withoutFacts.includes('FACTS THE CUSTOMER HAS ALREADY TOLD US'))
+})
+
+test('fallback copy is declarative and ends without a question', () => {
+  assert.doesNotMatch(DM_FALLBACK, /\?/)
+  for (const v of Object.values(LANG_FALLBACKS)) assert.doesNotMatch(v, /\?/)
+  assert.equal(DM_FALLBACK, "I'm here to help with Nutekh's services, packages, and support.")
+  assert.equal(LANG_FALLBACKS.rw, 'Nshobora kugufasha ku serivisi za Nutekh.')
+  assert.equal(LANG_FALLBACKS.fr, 'Je peux vous aider avec les services de Nutekh.')
+  assert.equal(LANG_FALLBACKS.sw, 'Ninaweza kukusaidie na huduma za Nutekh.')
 })

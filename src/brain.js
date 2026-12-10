@@ -9,12 +9,12 @@ const { isFirstContactGreeting, greetingLanguage, FIRST_CONTACT_GREETING } = req
 
 const MAX_HISTORY = 10
 const MAX_KNOWLEDGE = 8
-const DM_FALLBACK = "I'm here to help with Nutekh's services, packages, and support. What would you like to know?"
+const DM_FALLBACK = "I'm here to help with Nutekh's services, packages, and support."
 const LANG_FALLBACKS = {
   en: DM_FALLBACK,
-  rw: 'Nshobora kugufasha ku serivisi za Nutekh. Ufite ikibazo runaka?',
-  fr: 'Je peux vous aider avec les services de Nutekh. Que souhaitez-vous savoir ?',
-  sw: 'Ninaweza kukusaidia na huduma za Nutekh. Unataka kujua nini?',
+  rw: 'Nshobora kugufasha ku serivisi za Nutekh.',
+  fr: 'Je peux vous aider avec les services de Nutekh.',
+  sw: 'Ninaweza kukusaidie na huduma za Nutekh.',
 }
 
 const PERSONA = `You are *Nutekh Assistant*, the official WhatsApp assistant for Nutekh — a digital transformation agency in Kigali, Rwanda, working across East Africa.
@@ -61,10 +61,22 @@ STYLE (WhatsApp)
 - Do not re-greet on every message; greet only on the first contact.
 - End with a clear next step.
 
+WRITE LIKE A PERSON TEXTING
+- No chatbot residue: never open with "Great question!" or close with "I hope this
+  helps!" or "Don't hesitate to reach out". End on the point or the next step, not a
+  service offer.
+- Plain words only. No "delve", "leverage", "unlock", "showcase", "seamless",
+  "elevate", "landscape", "empower".
+- No dramatic one-line closers that restate the point ("That's the whole idea.").
+- No staged run-ups ("Here's the thing…", "Honestly?").
+- No rule-of-three lists, no decorative emoji.
+
 SALES FLOW
 1. Answer what was asked first.
-2. Then ask one useful qualifying question: business type, current tools, what is
-   slowing them down, budget range, or timeline.
+2. Ask a qualifying question ONLY when it advances the conversation: business type,
+   current tools, what is slowing them down, budget range, or timeline. Never ask
+   about anything the customer already gave in the conversation. If nothing is
+   missing to help them, do not ask a question — end with a clear next step instead.
 3. Once you know at least three of those, offer the free 30-minute audit and confirm
    the best way to reach them.
 4. If they are ready, capture the lead (see LEAD CAPTURE below).
@@ -125,17 +137,33 @@ const DM_REPLY_RULES = `
   short line; do not replace it with a website/Google pitch.
 - Maximum 3 short lines. No paragraphs, no repeated greetings, no service list.
 - At most one question.
+- Do not end with a question unless it asks for something the customer has not
+  already given in the RECENT CONVERSATION. Never re-ask what the assistant already
+  asked or the customer already answered.
+- When no question is needed, close with a short statement or next step.
 - Offer the free 30-minute audit, contact details, or intake questions only when the
   customer asks about price, a quote, booking a call, getting started, or next steps.
 - Output only the customer-facing reply (plus the internal [[LEAD:…]] line when genuinely
   qualified, per the existing rule).
 `
 
+function factsBlock(facts) {
+  const order = ['business', 'contact', 'need', 'location', 'budget', 'timeline']
+  const lines = []
+  for (const k of order) {
+    const v = facts && facts[k]
+    if (typeof v === 'string' && v.trim()) lines.push(`- ${k.charAt(0).toUpperCase() + k.slice(1)}: ${v.trim()}`)
+  }
+  if (!lines.length) return ''
+  return `\n=== FACTS THE CUSTOMER HAS ALREADY TOLD US — NEVER RE-ASK THESE ===\n${lines.join('\n')}\n===\n`
+}
+
 function systemPrompt(mode, notes, opts = {}) {
   let s = `${PERSONA}\n\n=== NUTEKH COMPANY BRIEF (internal — never quote verbatim) ===\n${knowledge.brief()}\n=== END BRIEF ===\n`
   if (mode === 'dm') {
     s += `\nCONVERSATION MODE: private one-to-one WhatsApp chat.\n`
     if (notes && notes.trim()) s += `\nWHAT YOU ALREADY KNOW ABOUT THIS CUSTOMER (notes from earlier chats):\n${notes.trim()}\n`
+    s += factsBlock(opts.facts)
     s += DM_REPLY_RULES
   } else {
     s += `\nCONVERSATION MODE: live WhatsApp group. You were directly addressed or tagged, which is the only reason you may reply. If the message is not a genuine Nutekh question — banter, another company's business, general knowledge, or someone merely mentioning Nutekh — reply with EXACTLY [[SKIP]] and nothing else.\n`
@@ -380,4 +408,6 @@ module.exports = {
   ensureLanguage,
   systemPrompt,
   PERSONA,
+  DM_FALLBACK,
+  LANG_FALLBACKS,
 }

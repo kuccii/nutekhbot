@@ -103,7 +103,7 @@ test('answerDM mirrors a localized first-contact greeting via the repair call', 
 test('answerDM falls back to the French fallback copy if translation fails', async () => {
   reset([])
   const res = await answerDM('Bonjour', [], '', { firstContact: true })
-  assert.equal(res.reply, 'Je peux vous aider avec les services de Nutekh. Que souhaitez-vous savoir ?')
+  assert.equal(res.reply, 'Je peux vous aider avec les services de Nutekh.')
   assert.equal(chatCalls.length, 1)
 })
 
