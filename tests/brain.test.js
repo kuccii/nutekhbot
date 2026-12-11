@@ -317,5 +317,5 @@ test('fallback copy is declarative and ends without a question', () => {
   assert.equal(DM_FALLBACK, "I'm here to help with Nutekh's services, packages, and support.")
   assert.equal(LANG_FALLBACKS.rw, 'Nshobora kugufasha ku serivisi za Nutekh.')
   assert.equal(LANG_FALLBACKS.fr, 'Je peux vous aider avec les services de Nutekh.')
-  assert.equal(LANG_FALLBACKS.sw, 'Ninaweza kukusaidie na huduma za Nutekh.')
+  assert.equal(LANG_FALLBACKS.sw, 'Ninaweza kukusaidia na huduma za Nutekh.')
 })

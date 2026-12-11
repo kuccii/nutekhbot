@@ -14,7 +14,7 @@ const LANG_FALLBACKS = {
   en: DM_FALLBACK,
   rw: 'Nshobora kugufasha ku serivisi za Nutekh.',
   fr: 'Je peux vous aider avec les services de Nutekh.',
-  sw: 'Ninaweza kukusaidie na huduma za Nutekh.',
+  sw: 'Ninaweza kukusaidia na huduma za Nutekh.',
 }
 
 const PERSONA = `You are *Nutekh Assistant*, the official WhatsApp assistant for Nutekh — a digital transformation agency in Kigali, Rwanda, working across East Africa.
