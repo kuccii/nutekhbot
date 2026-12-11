@@ -1,4 +1,4 @@
-﻿# Nutekh Conversation-Aware Humanized Replies Implementation Plan
+# Nutekh Conversation-Aware Humanized Replies Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -540,7 +540,7 @@ test('fallback copy is declarative and ends without a question', () => {
   assert.equal(DM_FALLBACK, "I'm here to help with Nutekh's services, packages, and support.")
   assert.equal(LANG_FALLBACKS.rw, 'Nshobora kugufasha ku serivisi za Nutekh.')
   assert.equal(LANG_FALLBACKS.fr, 'Je peux vous aider avec les services de Nutekh.')
-  assert.equal(LANG_FALLBACKS.sw, 'Ninaweza kukusaidie na huduma za Nutekh.')
+  assert.equal(LANG_FALLBACKS.sw, 'Ninaweza kukusaidia na huduma za Nutekh.')
 })
 ```
 
@@ -574,7 +574,7 @@ const LANG_FALLBACKS = {
   en: DM_FALLBACK,
   rw: 'Nshobora kugufasha ku serivisi za Nutekh.',
   fr: 'Je peux vous aider avec les services de Nutekh.',
-  sw: 'Ninaweza kukusaidie na huduma za Nutekh.',
+  sw: 'Ninaweza kukusaidia na huduma za Nutekh.',
 }
 ```
 
